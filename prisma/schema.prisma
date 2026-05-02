@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ShowType {
+  TV
+  MOVIE
+}
+
+enum Status {
+  WANT_TO_WATCH
+  WATCHING
+  WATCHED
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  username     String        @unique @db.VarChar(30)
+  passwordHash String        @db.VarChar(255)
+  createdAt    DateTime      @default(now())
+  watchlist    WatchStatus[]
+  reviews      Review[]
+
+  @@index([username])
+  @@map("users")
+}
+
+model Show {
+  id            Int           @id @default(autoincrement())
+  title         String        @db.VarChar(255)
+  type          ShowType
+  year          Int
+  description   String?       @db.Text
+  totalSeasons  Int?
+  totalEpisodes Int?
+  posterUrl     String?       @db.VarChar(500)
+  tmdbId        Int?          @unique
+  genres        ShowGenre[]
+  seasons       Season[]
+  watchStatuses WatchStatus[]
+  reviews       Review[]
+
+  @@index([title])
+  @@index([type])
+  @@index([year])
+  @@index([tmdbId])
+  @@map("shows")
+}
+
+model Genre {
+  id    Int         @id @default(autoincrement())
+  name  String      @unique @db.VarChar(100)
+  shows ShowGenre[]
+
+  @@map("genres")
+}
+
+model ShowGenre {
+  showId  Int
+  genreId Int
+  show    Show  @relation(fields: [showId], references: [id], onDelete: Cascade)
+  genre   Genre @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([showId, genreId])
+  @@map("show_genres")
+}
+
+model Season {
+  id           Int      @id @default(autoincrement())
+  showId       Int
+  seasonNumber Int
+  episodeCount Int
+  releaseYear  Int?
+  show         Show     @relation(fields: [showId], references: [id], onDelete: Cascade)
+  reviews      Review[]
+
+  @@unique([showId, seasonNumber])
+  @@map("seasons")
+}
+
+model WatchStatus {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  showId         Int
+  status         Status
+  rating         Decimal?  @db.Decimal(3, 1)
+  notes          String?   @db.Text
+  startDate      DateTime?
+  endDate        DateTime?
+  currentSeason  Int?
+  currentEpisode Int?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  show           Show      @relation(fields: [showId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, showId])
+  @@index([userId])
+  @@index([status])
+  @@index([rating])
+  @@index([userId, status])
+  @@index([userId, rating])
+  @@map("watch_statuses")
+}
+
+model Review {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  showId     Int
+  seasonId   Int?
+  rating     Int
+  reviewText String?  @db.Text
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  show       Show     @relation(fields: [showId], references: [id], onDelete: Cascade)
+  season     Season?  @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+
+  @@index([showId])
+  @@index([userId])
+  @@map("reviews")
+}
